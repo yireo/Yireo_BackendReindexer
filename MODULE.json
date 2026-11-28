@@ -25,9 +25,9 @@
     "components": [],
     "config": [],
     "tests": {
-        "unit": 0,
-        "integration": 9,
-        "functional": 0
+        "unit": 3,
+        "integration": 29,
+        "functional": 14
     },
     "phpstan_level": "5"
 }
