@@ -76,6 +76,13 @@ class MassReindex extends Action implements HttpPostActionInterface
 
         try {
             $indexer = $this->indexerRegistry->get($indexerId);
+            if ($indexer->isWorking()) {
+                $this->messageManager->addWarningMessage(
+                    (string)__('%1 is already being reindexed. Please try again later.', $indexer->getTitle())
+                );
+                return;
+            }
+
             $indexer->reindexAll();
             $totalTime = round(microtime(true) - $startTime, 2);
             $this->messageManager->addSuccessMessage(

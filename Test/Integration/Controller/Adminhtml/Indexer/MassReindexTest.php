@@ -10,9 +10,14 @@ use Magento\Framework\Escaper;
 use Magento\Framework\Indexer\ConfigInterface as IndexerConfig;
 use Magento\Framework\Indexer\IndexerInterface;
 use Magento\Framework\Indexer\IndexerRegistry;
+use Magento\Framework\Indexer\StateInterface;
 use Magento\Framework\Message\MessageInterface;
+use Magento\Framework\ObjectManager\ConfigInterface as ObjectManagerConfig;
 use Magento\Indexer\Block\Backend\Grid\ItemsUpdater;
+use Magento\Indexer\Model\Indexer\StateFactory;
+use Magento\Indexer\Model\ResourceModel\Indexer\State as StateResource;
 use Magento\TestFramework\TestCase\AbstractBackendController;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 /**
@@ -28,9 +33,19 @@ class MassReindexTest extends AbstractBackendController
 
     protected $httpMethod = HttpRequest::METHOD_POST;
 
+    private const INDEXER_ID = 'design_config_grid';
+
+    private ?string $originalIndexerStatus = null;
+
     protected function tearDown(): void
     {
+        if ($this->originalIndexerStatus !== null) {
+            $this->setIndexerStatus(self::INDEXER_ID, $this->originalIndexerStatus);
+            $this->originalIndexerStatus = null;
+        }
+
         $this->_objectManager->removeSharedInstance(IndexerRegistry::class);
+        $this->_objectManager->removeSharedInstance($this->getLoggerType());
         $this->_objectManager->get(AclBuilder::class)->resetRuntimeAcl();
         parent::tearDown();
     }
@@ -146,6 +161,104 @@ class MassReindexTest extends AbstractBackendController
         );
     }
 
+    public function testMultipleIndexersAreReindexed(): void
+    {
+        $this->postIndexerIds([self::INDEXER_ID, 'customer_grid']);
+
+        $this->assertSessionMessages(
+            $this->callback(fn (array $messages) => count($messages) === 2),
+            MessageInterface::TYPE_SUCCESS
+        );
+        $this->assertSessionMessages($this->isEmpty(), MessageInterface::TYPE_ERROR);
+    }
+
+    public function testInvalidIndexerIsValidAfterReindexing(): void
+    {
+        $this->rememberIndexerStatus();
+        $this->setIndexerStatus(self::INDEXER_ID, StateInterface::STATUS_INVALID);
+
+        $this->postIndexerIds([self::INDEXER_ID]);
+
+        $this->assertSame(StateInterface::STATUS_VALID, $this->getIndexerStatus(self::INDEXER_ID));
+    }
+
+    public function testMaximumNumberOfIndexersIsAllowed(): void
+    {
+        $indexerIds = array_map('strval', array_keys($this->_objectManager->get(IndexerConfig::class)->getIndexers()));
+        if (count($indexerIds) < 5) {
+            $this->markTestSkipped('At least 5 indexers are needed for this test');
+        }
+
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->method('getTitle')->willReturn('Mocked indexer');
+        $indexer->expects($this->exactly(5))->method('reindexAll');
+        $this->addIndexerRegistry($indexer);
+
+        $this->postIndexerIds(array_slice($indexerIds, 0, 5));
+
+        $this->assertSessionMessages(
+            $this->callback(fn (array $messages) => count($messages) === 5),
+            MessageInterface::TYPE_SUCCESS
+        );
+        $this->assertSessionMessages($this->isEmpty(), MessageInterface::TYPE_ERROR);
+    }
+
+    public function testRunningIndexerIsNotReindexedAgain(): void
+    {
+        $this->rememberIndexerStatus();
+        $this->setIndexerStatus(self::INDEXER_ID, StateInterface::STATUS_WORKING);
+
+        $this->postIndexerIds([self::INDEXER_ID]);
+
+        $this->assertSessionMessages(
+            $this->callback(
+                fn (array $messages) => count($messages) === 1
+                    && str_ends_with((string)$messages[0], 'is already being reindexed. Please try again later.')
+            ),
+            MessageInterface::TYPE_WARNING
+        );
+        $this->assertSessionMessages($this->isEmpty(), MessageInterface::TYPE_SUCCESS);
+        $this->assertSame(StateInterface::STATUS_WORKING, $this->getIndexerStatus(self::INDEXER_ID));
+    }
+
+    public function testRunningIndexerIsSkippedWithoutCallingReindexAll(): void
+    {
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->method('isWorking')->willReturn(true);
+        $indexer->method('getTitle')->willReturn('Mocked indexer');
+        $indexer->expects($this->never())->method('reindexAll');
+        $this->addIndexerRegistry($indexer);
+
+        $this->postIndexerIds([self::INDEXER_ID]);
+
+        $this->assertSessionMessages(
+            $this->equalTo([(string)__('%1 is already being reindexed. Please try again later.', 'Mocked indexer')]),
+            MessageInterface::TYPE_WARNING
+        );
+        $this->assertSessionMessages($this->isEmpty(), MessageInterface::TYPE_SUCCESS);
+    }
+
+    public function testFailingReindexIsLogged(): void
+    {
+        $exception = new RuntimeException('Internal SQL details');
+        $indexer = $this->createMock(IndexerInterface::class);
+        $indexer->method('reindexAll')->willThrowException($exception);
+        $this->addIndexerRegistry($indexer);
+
+        $criticalCalls = [];
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->method('critical')->willReturnCallback(
+            function ($message, array $context = []) use (&$criticalCalls) {
+                $criticalCalls[] = [(string)$message, $context];
+            }
+        );
+        $this->_objectManager->addSharedInstance($logger, $this->getLoggerType());
+
+        $this->postIndexerIds([self::INDEXER_ID]);
+
+        $this->assertContains(['Internal SQL details', ['exception' => $exception]], $criticalCalls);
+    }
+
     public function testMassActionOptionIsShownWithAclResource(): void
     {
         $result = $this->_objectManager->get(ItemsUpdater::class)->update(['reindex' => ['label' => 'Reindex']]);
@@ -171,6 +284,35 @@ class MassReindexTest extends AbstractBackendController
         }
 
         $this->dispatch(self::URI);
+    }
+
+    private function addIndexerRegistry(IndexerInterface $indexer): void
+    {
+        $indexerRegistry = $this->createMock(IndexerRegistry::class);
+        $indexerRegistry->method('get')->willReturn($indexer);
+        $this->_objectManager->addSharedInstance($indexerRegistry, IndexerRegistry::class);
+    }
+
+    private function getLoggerType(): string
+    {
+        return $this->_objectManager->get(ObjectManagerConfig::class)->getPreference(LoggerInterface::class);
+    }
+
+    private function rememberIndexerStatus(): void
+    {
+        $this->originalIndexerStatus = $this->getIndexerStatus(self::INDEXER_ID);
+    }
+
+    private function getIndexerStatus(string $indexerId): string
+    {
+        return (string)$this->_objectManager->get(StateFactory::class)->create()->loadByIndexer($indexerId)->getStatus();
+    }
+
+    private function setIndexerStatus(string $indexerId, string $status): void
+    {
+        $state = $this->_objectManager->get(StateFactory::class)->create()->loadByIndexer($indexerId);
+        $state->setStatus($status);
+        $this->_objectManager->get(StateResource::class)->save($state);
     }
 
     private function getHttpRequest(): HttpRequest
