@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 10 December 2026
+### Fixed
+- Reindexing an indexer that was already running silently did nothing while still showing a success message; such indexers are now skipped with a warning
+
 ## [1.0.1] - 25 November 2026
 ### Fixed
 - Mass reindex action checked a misspelled ACL resource (`Yireo_BackendIndexer::reindex`), so the module's own ACL setting had no effect; it now requires both `Magento_Indexer::index` and `Yireo_BackendReindexer::reindex`
