@@ -26,8 +26,8 @@
     "config": [],
     "tests": {
         "unit": 3,
-        "integration": 29,
-        "functional": 14
+        "integration": 21,
+        "functional": 0
     },
     "phpstan_level": "5"
 }
