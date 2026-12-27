@@ -11,5 +11,17 @@
                 </argument>
             </arguments>
         </referenceBlock>
+        <referenceBlock name="adminhtml.indexer.grid.columnSet">
+            <block class="Magento\Backend\Block\Widget\Grid\Column" name="adminhtml.indexer.grid.columnSet.yireo_reindex" as="yireo_reindex" aclResource="Yireo_BackendReindexer::reindex">
+                <arguments>
+                    <argument name="header" xsi:type="string" translate="true">Action</argument>
+                    <argument name="index" xsi:type="string">indexer_id</argument>
+                    <argument name="renderer" xsi:type="string">Yireo\BackendReindexer\Block\Adminhtml\Grid\Column\Renderer\Reindex</argument>
+                    <argument name="sortable" xsi:type="string">0</argument>
+                    <argument name="filter" xsi:type="string">0</argument>
+                    <argument name="column_css_class" xsi:type="string">indexer-reindex</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
     </body>
 </page>

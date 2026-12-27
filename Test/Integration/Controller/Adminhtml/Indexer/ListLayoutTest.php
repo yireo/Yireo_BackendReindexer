@@ -50,6 +50,29 @@ class ListLayoutTest extends AbstractBackendController
         $this->assertStringContainsString('Invalidate index', $body);
     }
 
+    public function testGridShowsReindexRowAction(): void
+    {
+        $this->dispatch(self::URI);
+        $body = $this->getResponseBody();
+
+        $this->assertStringContainsString('indexer-reindex', $body);
+        $this->assertStringContainsString('>Reindex</a>', $body);
+    }
+
+    public function testGridHidesReindexRowActionWithoutAclResource(): void
+    {
+        $acl = $this->_objectManager->get(AclBuilder::class)->getAcl();
+        /** @var \Magento\User\Model\User $user */
+        $user = $this->_auth->getUser();
+        $acl->deny($user->getRoles(), MassReindex::ADMIN_RESOURCE);
+
+        $this->dispatch(self::URI);
+        $body = $this->getResponseBody();
+
+        $this->assertStringNotContainsString('indexer-reindex', $body);
+        $this->assertStringNotContainsString('>Reindex</a>', $body);
+    }
+
     private function getResponseBody(): string
     {
         $response = $this->getResponse();

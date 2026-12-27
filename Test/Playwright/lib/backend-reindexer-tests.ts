@@ -55,6 +55,25 @@ export function defineBackendReindexerTests(theme: string) {
         await expect(page.locator('.message-error')).toHaveCount(0);
     });
 
+    test('reindexes a single indexer with the row action', async function ({page}) {
+        await gotoIndexManagement(page);
+
+        const request = page.waitForRequest(request => request.url().includes(MASS_REINDEX_PATH));
+        await getIndexerRow(page, 'design_config_grid').getByRole('link', {name: 'Reindex', exact: true}).click();
+
+        expect((await request).method()).toBe('POST');
+        expect((await request).postData()).toContain('form_key=');
+        await expect(page).toHaveURL(new RegExp(GRID_PATH));
+        await expectMessage(page, 'success', /^Design Config Grid was reindexed in [0-9.]+ seconds$/);
+        await expect(page.locator('.message-success').filter({hasText: /was reindexed in/})).toHaveCount(1);
+    });
+
+    test('hides the row action without the ACL resource', async function ({page}) {
+        await gotoIndexManagement(page, RESTRICTED_ADMIN);
+
+        await expect(getIndexerRow(page, 'design_config_grid').getByRole('link', {name: 'Reindex', exact: true})).toHaveCount(0);
+    });
+
     test('does not submit without a selected indexer', async function ({page}) {
         await gotoIndexManagement(page);
 
