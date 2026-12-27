@@ -3,7 +3,9 @@
     "composer_name": "yireo/magento2-backend-reindexer",
     "sequence": [
         "Magento_Backend",
-        "Magento_Indexer"
+        "Magento_Config",
+        "Magento_Indexer",
+        "Magento_Store"
     ],
     "phpcs_severity": "6",
     "php_versions": [
