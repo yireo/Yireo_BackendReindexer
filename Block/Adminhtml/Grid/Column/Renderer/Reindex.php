@@ -41,7 +41,7 @@ class Reindex extends AbstractRenderer
         );
 
         return '<a href="#" id="' . $this->escapeHtmlAttr($linkId) . '">'
-            . $this->escapeHtml(__('Reindex'))
+            . $this->escapeHtml((string)__('Reindex'))
             . '</a>'
             . $this->secureHtmlRenderer->renderEventListenerAsTag('onclick', $script, '#' . $linkId);
     }
