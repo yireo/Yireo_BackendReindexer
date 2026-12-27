@@ -3,9 +3,4 @@
     <type name="Magento\Indexer\Block\Backend\Grid\ItemsUpdater">
         <plugin name="Yireo_BackendReindexer_Plugin_MassindexAcl" type="Yireo\BackendReindexer\Plugin\MassindexAcl" />
     </type>
-    <type name="Yireo\BackendReindexer\Controller\Adminhtml\Indexer\MassReindex">
-        <arguments>
-            <argument name="maxIndexersPerRequest" xsi:type="number">5</argument>
-        </arguments>
-    </type>
 </config>

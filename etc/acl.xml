@@ -10,6 +10,13 @@
                         </resource>
                     </resource>
                 </resource>
+                <resource id="Magento_Backend::stores">
+                    <resource id="Magento_Backend::stores_settings">
+                        <resource id="Magento_Config::config">
+                            <resource id="Yireo_BackendReindexer::config" title="Yireo Backend Reindexer" translate="title" />
+                        </resource>
+                    </resource>
+                </resource>
             </resource>
         </resources>
     </acl>

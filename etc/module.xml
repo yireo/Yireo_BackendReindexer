@@ -3,7 +3,9 @@
     <module name="Yireo_BackendReindexer">
         <sequence>
             <module name="Magento_Backend"/>
+            <module name="Magento_Config"/>
             <module name="Magento_Indexer"/>
+            <module name="Magento_Store"/>
         </sequence>
     </module>
 </config>

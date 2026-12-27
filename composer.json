@@ -10,9 +10,12 @@
         "magento"
     ],
     "require": {
+        "ext-json": "*",
         "magento/framework": "^100.1|^101.0|^102.0|^103.0",
         "magento/module-backend": "^100.1|^101.0|^102.0",
+        "magento/module-config": "^101.2",
         "magento/module-indexer": "^100.4",
+        "magento/module-store": "^101.1",
         "php": ">=8.2 <8.6",
         "psr/log": "^1 || ^2 || ^3"
     },

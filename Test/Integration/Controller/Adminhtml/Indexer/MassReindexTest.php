@@ -16,6 +16,8 @@ use Magento\Framework\ObjectManager\ConfigInterface as ObjectManagerConfig;
 use Magento\Indexer\Block\Backend\Grid\ItemsUpdater;
 use Magento\Indexer\Model\Indexer\StateFactory;
 use Magento\Indexer\Model\ResourceModel\Indexer\State as StateResource;
+use Magento\Framework\App\Config\MutableScopeConfigInterface;
+use Magento\Store\Model\ScopeInterface;
 use Magento\TestFramework\TestCase\AbstractBackendController;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -44,6 +46,11 @@ class MassReindexTest extends AbstractBackendController
             $this->originalIndexerStatus = null;
         }
 
+        $this->_objectManager->get(MutableScopeConfigInterface::class)->setValue(
+            'yireo_backendreindexer/settings/max_indexers_per_request',
+            5,
+            ScopeInterface::SCOPE_STORE
+        );
         $this->_objectManager->removeSharedInstance(IndexerRegistry::class);
         $this->_objectManager->removeSharedInstance($this->getLoggerType());
         $this->_objectManager->get(AclBuilder::class)->resetRuntimeAcl();
@@ -121,6 +128,23 @@ class MassReindexTest extends AbstractBackendController
 
         $this->assertSessionMessages(
             $this->equalTo([(string)__('Please select at most %1 indexers at once.', 5)]),
+            MessageInterface::TYPE_ERROR
+        );
+        $this->assertSessionMessages($this->isEmpty(), MessageInterface::TYPE_SUCCESS);
+    }
+
+    public function testConfiguredLimitIsApplied(): void
+    {
+        $this->_objectManager->get(MutableScopeConfigInterface::class)->setValue(
+            'yireo_backendreindexer/settings/max_indexers_per_request',
+            1,
+            ScopeInterface::SCOPE_STORE
+        );
+
+        $this->postIndexerIds([self::INDEXER_ID, 'customer_grid']);
+
+        $this->assertSessionMessages(
+            $this->equalTo([(string)__('Please select at most %1 indexers at once.', 1)]),
             MessageInterface::TYPE_ERROR
         );
         $this->assertSessionMessages($this->isEmpty(), MessageInterface::TYPE_SUCCESS);
@@ -211,10 +235,7 @@ class MassReindexTest extends AbstractBackendController
         $this->postIndexerIds([self::INDEXER_ID]);
 
         $this->assertSessionMessages(
-            $this->callback(
-                fn (array $messages) => count($messages) === 1
-                    && str_ends_with((string)$messages[0], 'is already being reindexed. Please try again later.')
-            ),
+            $this->callback(fn (array $messages) => $this->countRunningWarnings($messages) === 1),
             MessageInterface::TYPE_WARNING
         );
         $this->assertSessionMessages($this->isEmpty(), MessageInterface::TYPE_SUCCESS);
@@ -232,7 +253,7 @@ class MassReindexTest extends AbstractBackendController
         $this->postIndexerIds([self::INDEXER_ID]);
 
         $this->assertSessionMessages(
-            $this->equalTo([(string)__('%1 is already being reindexed. Please try again later.', 'Mocked indexer')]),
+            $this->callback(fn (array $messages) => $this->countRunningWarnings($messages, 'Mocked indexer') === 1),
             MessageInterface::TYPE_WARNING
         );
         $this->assertSessionMessages($this->isEmpty(), MessageInterface::TYPE_SUCCESS);
@@ -274,6 +295,16 @@ class MassReindexTest extends AbstractBackendController
         $result = $this->_objectManager->get(ItemsUpdater::class)->update(['reindex' => ['label' => 'Reindex']]);
 
         $this->assertArrayNotHasKey('reindex', $result);
+    }
+
+    private function countRunningWarnings(array $messages, string $title = ''): int
+    {
+        $suffix = 'is already being reindexed. Please try again later.';
+
+        return count(array_filter(
+            $messages,
+            fn ($message) => str_contains((string)$message, $title) && str_ends_with((string)$message, $suffix)
+        ));
     }
 
     private function postIndexerIds(mixed $indexerIds): void

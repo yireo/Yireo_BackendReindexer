@@ -11,6 +11,7 @@ use Magento\Framework\Indexer\ConfigInterface as IndexerConfig;
 use Magento\Framework\Indexer\IndexerRegistry;
 use Psr\Log\LoggerInterface;
 use Throwable;
+use Yireo\BackendReindexer\Config\Config;
 
 class MassReindex extends Action implements HttpPostActionInterface
 {
@@ -21,7 +22,8 @@ class MassReindex extends Action implements HttpPostActionInterface
         private readonly IndexerRegistry $indexerRegistry,
         private readonly IndexerConfig $indexerConfig,
         private readonly LoggerInterface $logger,
-        private readonly int $maxIndexersPerRequest = 5
+        private readonly Config $config,
+        private readonly ?int $maxIndexersPerRequest = null
     ) {
         parent::__construct($context);
     }
@@ -29,12 +31,13 @@ class MassReindex extends Action implements HttpPostActionInterface
     public function execute(): ResultInterface
     {
         $indexerIds = $this->getValidIndexerIds($this->getRequest()->getParam('indexer_ids'));
+        $maxIndexers = $this->maxIndexersPerRequest ?? $this->config->getMaxIndexersPerRequest();
 
         if (empty($indexerIds)) {
             $this->messageManager->addErrorMessage((string)__('Please select one or more indexers.'));
-        } elseif (count($indexerIds) > $this->maxIndexersPerRequest) {
+        } elseif (count($indexerIds) > $maxIndexers) {
             $this->messageManager->addErrorMessage(
-                (string)__('Please select at most %1 indexers at once.', $this->maxIndexersPerRequest)
+                (string)__('Please select at most %1 indexers at once.', $maxIndexers)
             );
         } else {
             foreach ($indexerIds as $indexerId) {

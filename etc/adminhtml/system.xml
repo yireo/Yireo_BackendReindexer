@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <tab id="yireo" sortOrder="999" translate="label">
+            <label>Yireo</label>
+        </tab>
+        <section id="yireo_backendreindexer" translate="label" sortOrder="342" showInDefault="1">
+            <label>Yireo Backend Reindexer</label>
+            <tab>yireo</tab>
+            <resource>Yireo_BackendReindexer::config</resource>
+            <group id="settings" translate="label" type="text" sortOrder="10" showInDefault="1">
+                <label>Settings</label>
+                <field id="max_indexers_per_request" translate="label comment" type="text" sortOrder="10" showInDefault="1">
+                    <label>Maximum indexers per request</label>
+                    <comment>Every reindex runs synchronously within the web request. Keep this number low to avoid timeouts.</comment>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>
