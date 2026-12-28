@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 28 December 2026
+### Added
+- Add a Reindex action to each row in the Index Management grid for authorized administrators.
+- Let administrators configure the maximum number of indexers per request under Stores > Configuration > Yireo > Yireo Backend Reindexer. The default remains 5, and existing DI overrides still take precedence.
+
+### Changed
+- Custom subclasses of the mass reindex controller must pass the new configuration dependency to its constructor.
+
+### Fixed
+- Prevent a type error when escaping the per-row Reindex label.
+
 ## [1.0.2] - 10 December 2026
 ### Fixed
 - Reindexing an indexer that was already running silently did nothing while still showing a success message; such indexers are now skipped with a warning
