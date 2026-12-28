@@ -18,6 +18,7 @@
     "modules": [
         "Magento_AdminNotification",
         "Magento_Backend",
+        "Magento_Config",
         "Magento_Csp",
         "Magento_Directory",
         "Magento_Indexer",
@@ -25,10 +26,16 @@
         "Magento_Theme"
     ],
     "components": [],
-    "config": [],
+    "config": [
+        {
+            "path": "yireo_backendreindexer/settings/max_indexers_per_request",
+            "label": "Settings > Maximum indexers per request",
+            "description": ""
+        }
+    ],
     "tests": {
-        "unit": 3,
-        "integration": 21,
+        "unit": 4,
+        "integration": 26,
         "functional": 0
     },
     "phpstan_level": "5"
